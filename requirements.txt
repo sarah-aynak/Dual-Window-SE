@@ -1,0 +1,11 @@
+# Audio and ML packages
+torch==2.6.0
+torchvision
+numpy
+pandas
+scikit-learn
+PyYAML
+librosa
+
+# Install directly from GitHub
+complexPyTorch @ git+https://github.com/wavefrontshaping/complexPyTorch.git

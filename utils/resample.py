@@ -24,5 +24,7 @@ def resample(dirs):
             wavfile.write(data_path, int(sr), t)
 
 if __name__ == '__main__':
-    data = "/data/home/wangqingzheng/Edinburgh-Dataset"
+    data = "/home/sagemaker-user/Dual-Window-SE/data/"
+
+    #data = "/data/home/wangqingzheng/Edinburgh-Dataset"
     resample(data)

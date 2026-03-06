@@ -1,16 +1,16 @@
-#### general settings
+# #### general settings
 name: Dual-Window-SE
 device: cuda:0
 
 #### dataset settings
 dataset:
   train:
-    source: /data/home/wangqingzheng/Edinburgh-Dataset/noisy_trainset_wav
-    target: /data/home/wangqingzheng/Edinburgh-Dataset/clean_trainset_wav
+    source: /opt/ml/input/data/train_noisy/
+    target: /opt/ml/input/data/train_clean/
 
   test:
-    source: /data/home/wangqingzheng/Edinburgh-Dataset/noisy_testset_wav
-    target: /data/home/wangqingzheng/Edinburgh-Dataset/clean_testset_wav
+    source: s3://my-dualwindow-data/noisy_testset_wav/
+    target: s3://my-dualwindow-data/clean_testset_wav/
 
   dataloader:
     shuffle: true
@@ -24,9 +24,9 @@ dataset:
     is_mag: True  # abs(tf-domain)
 
   audio4:
-    nfft = 64
-    window_length = 64
-    hop_length = 32
+    nfft : 64
+    window_length : 64
+    hop_length : 32
 
 #### network structures
 DNN1:
@@ -395,17 +395,17 @@ DNN2:
 #### training settings: learning rate scheme, loss
 train:
   batch_size: 64
-  epoch: 50
+  epoch: 100
   early_stop: 10
-  path: /data/home/wangqingzheng/data/home/wangqingzheng/Dual-Window-SE/checkpoints
+  path: /Dual-Window-SE/checkpoints
   is_gpu: true
 
 #### Optimizer settings
 optim:
   name: Adam   ### Adam, RMSprop, SGD
-  lr: 1.0e-5
+  lr: 1.0e-4
   momentum: 0.9
-  weight_decay: 0
+  weight_decay: 0.0
   clip_norm: 200 # 梯度减切Gradient Clip。
   # 设置一个梯度减切的阈值，如果在更新梯度的时候，
   # 梯度超过这个阈值，则会将其限制在这个范围之内，防止梯度爆炸。
@@ -413,12 +413,237 @@ optim:
 #### Resume training settings
 resume:
   state: false
-  path: /data/home/wangqingzheng/data/home/wangqingzheng/Dual-Window-SE/checkpoints
+  path: /Dual-Window-SE/checkpoints
 
 #### logger
 logger:
   name: DPCL
-  path: /data/home/wangqingzheng/data/home/wangqingzheng/Dual-Window-SE/checkpoints
+  path: /Dual-Window-SE/checkpoints
   screen: true
   tofile: false
   print_freq: 100
+
+# #### general settings
+# name: Dual-Window-SE
+# device: cuda:0
+
+# #### dataset settings
+# dataset:
+#   train:
+#     source: /opt/ml/input/data/train_noisy/
+#     target: /opt/ml/input/data/train_clean/
+
+#   test:
+#     source: s3://my-dualwindow-data/noisy_testset_wav/
+#     target: s3://my-dualwindow-data/clean_testset_wav/
+
+#   dataloader:
+#     shuffle: true
+
+#   audio16:
+#     window: tukey
+#     nfft: 256
+#     window_length: 256
+#     hop_length: 32
+#     center: false
+#     is_mag: true
+
+#   audio4:
+#     nfft: 64
+#     window_length: 64
+#     hop_length: 32
+
+# #### network structures
+# DNN1:
+#   conv2d_cauln: &conv2d_cauln
+#     oFM: 30
+#     kernel_time: 1
+#     kernel_freq: 3
+#     stride_time: 1
+#     stride_freq: 1
+#     pad_time: 0
+#     pad_freq: 0
+#     dilation_time: 1
+#     dilation_freq: 1
+
+#   resblock: &resblock
+#     iFM: 30
+#     oFM: 30
+#     depth_conv1: {kernel_size: [3, 3], stride: [1, 1], padding: [1, 1], dilation: [1, 1]}
+#     point_conv1: {kernel_size: [1, 1], out_channels: 64}
+#     depth_conv2: {kernel_size: [3, 3], stride: [1, 1], padding: [2, 1], dilation: [2, 1]}
+#     point_conv2: {kernel_size: [1, 1]}
+#     depth_conv3: {kernel_size: [3, 3], stride: [1, 1], padding: [4, 1], dilation: [4, 1]}
+#     point_conv3: {kernel_size: [1, 1]}
+#     depth_conv4: {kernel_size: [3, 3], stride: [1, 1], padding: [8, 1], dilation: [8, 1]}
+#     point_conv4: {kernel_size: [1, 1]}
+#     depth_conv5: {kernel_size: [3, 3], stride: [1, 1], padding: [16, 1], dilation: [16, 1]}
+#     point_conv5: {kernel_size: [1, 1]}
+
+#   conv2d_prelu_bn30: &conv2d_prelu_bn30
+#     iFM: 30
+#     oFM: 30
+#     kernel_time: 1
+#     kernel_freq: 3
+#     stride_time: 1
+#     stride_freq: 2
+#     pad_time: 0
+#     pad_freq: 0
+#     dilation_time: 1
+#     dilation_freq: 1
+
+#   conv2d_prelu_bn64: &conv2d_prelu_bn64
+#     iFM: 30
+#     oFM: 64
+#     kernel_time: 1
+#     kernel_freq: 3
+#     stride_time: 1
+#     stride_freq: 2
+#     pad_time: 0
+#     pad_freq: 0
+#     dilation_time: 1
+#     dilation_freq: 1
+
+#   conv2d_prelu_bn192: &conv2d_prelu_bn192
+#     iFM: 64
+#     oFM: 192
+#     kernel_time: 1
+#     kernel_freq: 3
+#     stride_time: 1
+#     stride_freq: 1
+#     pad_time: 0
+#     pad_freq: 0
+#     dilation_time: 1
+#     dilation_freq: 1
+
+#   deconv2d_prelu_bn6430: &deconv2d_prelu_bn6430
+#     iFM: 64
+#     oFM: 30
+#     kernel_time: 1
+#     kernel_freq: 3
+#     stride_time: 1
+#     stride_freq: 2
+#     pad_time: 0
+#     pad_freq: 0
+#     dilation_time: 1
+#     dilation_freq: 1
+
+#   deconv2d_prelu_bn30: &deconv2d_prelu_bn30
+#     iFM: 30
+#     oFM: 30
+#     kernel_time: 1
+#     kernel_freq: 3
+#     stride_time: 1
+#     stride_freq: 2
+#     pad_time: 0
+#     pad_freq: 0
+#     dilation_time: 1
+#     dilation_freq: 1
+
+#   deconv2d_prelu_bn64: &deconv2d_prelu_bn64
+#     iFM: 192
+#     oFM: 64
+#     kernel_time: 1
+#     kernel_freq: 3
+#     stride_time: 1
+#     stride_freq: 1
+#     pad_time: 0
+#     pad_freq: 0
+#     dilation_time: 1
+#     dilation_freq: 1
+
+#   skip_connection30: &skip_connection30
+#     iFM: 30
+#     oFM: 30
+#     kernel_time: 1
+#     kernel_freq: 3
+#     stride_time: 1
+#     stride_freq: 1
+#     pad_time: 0
+#     pad_freq: 0
+#     dilation_time: 1
+#     dilation_freq: 1
+
+#   skip_connection64: &skip_connection64
+#     iFM: 64
+#     oFM: 64
+#     kernel_time: 1
+#     kernel_freq: 1
+#     stride_time: 1
+#     stride_freq: 1
+#     pad_time: 0
+#     pad_freq: 0
+#     dilation_time: 1
+#     dilation_freq: 1
+
+#   skip_connection192: &skip_connection192
+#     iFM: 192
+#     oFM: 192
+#     kernel_time: 1
+#     kernel_freq: 1
+#     stride_time: 1
+#     stride_freq: 1
+#     pad_time: 0
+#     pad_freq: 0
+#     dilation_time: 1
+#     dilation_freq: 1
+
+#   deconv2d: &deconv2d
+#     iFM: 30
+#     kernel_time: 1
+#     kernel_freq: 3
+#     stride_time: 1
+#     stride_freq: 1
+#     pad_time: 0
+#     pad_freq: 0
+#     dilation_time: 1
+#     dilation_freq: 1
+
+#   lstm: &lstm
+#     hidden_size: 300
+#     num_layers: 3
+#     batch_first: true
+
+# DNN2:
+#   conv2d_cauln: *conv2d_cauln
+#   resblock: *resblock
+#   conv2d_prelu_bn30: *conv2d_prelu_bn30
+#   conv2d_prelu_bn64: *conv2d_prelu_bn64
+#   conv2d_prelu_bn192: *conv2d_prelu_bn192
+#   deconv2d_prelu_bn6430: *deconv2d_prelu_bn6430
+#   deconv2d_prelu_bn30: *deconv2d_prelu_bn30
+#   deconv2d_prelu_bn64: *deconv2d_prelu_bn64
+#   skip_connection30: *skip_connection30
+#   skip_connection64: *skip_connection64
+#   skip_connection192: *skip_connection192
+#   deconv2d: *deconv2d
+#   lstm: *lstm
+
+# #### training settings
+# train:
+#   batch_size: 64
+#   epoch: 20
+#   early_stop: 10
+#   path: /Dual-Window-SE/checkpoints
+#   is_gpu: true
+
+# #### optimizer
+# optim:
+#   name: Adam
+#   lr: 1.0e-3
+#   momentum: 0.9
+#   weight_decay: 0
+#   clip_norm: 200
+
+# #### resume
+# resume:
+#   state: false
+#   path: /Dual-Window-SE/checkpoints
+
+# #### logger
+# logger:
+#   name: DPCL
+#   path: /Dual-Window-SE/checkpoints
+#   screen: true
+#   tofile: false
+#   print_freq: 100

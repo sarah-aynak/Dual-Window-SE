@@ -181,6 +181,8 @@ class DNN(torch.nn.Module):
 
     def forward(self, x):
         s = []
+        if not torch.is_complex(x):
+            x = x.to(torch.complex64)
         x = self.conv2d_cauln(x)
         x = self.resblock(x)
         s.append(x)
@@ -192,9 +194,11 @@ class DNN(torch.nn.Module):
         s.append(x)
         x = self.conv2d_prelu_bn192(x)
         s.append(x)
+        B, C, T_after, F_after = x.shape
         x = x.reshape(x.shape[0], x.shape[1], -1) # (batch, channel, time*freq)
         x = self.lstm(x)
         x = x.reshape(x.shape[0], x.shape[1], x.shape[2], 1)
+    
         x = x + s[-1]
         x = self.deconv2d_prelu_bn64(x)
         x = x + s[-2]
@@ -206,8 +210,8 @@ class DNN(torch.nn.Module):
             x = self.resblock(x)
             x = self.deconv2d_prelu_bn30(x)
         x = x + s[0]
-        x = self.resblock(x)
-        x = self.deconv2d(x)
+        x = self.resblock(x.clone())
+        x = self.deconv2d(x.clone())
         return x
 
 
@@ -215,13 +219,131 @@ class DNN(torch.nn.Module):
 
 if __name__ == '__main__':
     from config import option
-    opt = option.parse("/data/home/wangqingzheng/data/home/wangqingzheng/Dual-Window-SE/config/train.yaml")
+    opt = option.parse("/Dual-Window-SE/config/train.yaml")
     device = torch.device('cuda:2' if torch.cuda.is_available() else 'cpu')
     print(device)
-    ino = torch.randn(1, 1, 256, 129).to(device)
-    n = DNN(1, 1, 256, 127, "DNN1", opt).to(device)
+    ino = torch.randn(1, 1, 1, 129).to(device)
+    n = DNN(1, 1, 1, 127, "DNN1", opt).to(device)
     y = n(ino)
+    
+# from model.Blocks import *
+# from utils.ComplexLSTM import ComplexLSTM
+
+# class DNN(torch.nn.Module):
+#     def __init__(self, iFM, oFM, T, F, type, opt, *args, **kwargs):
+#         super().__init__(*args, **kwargs)
+#         self.iFM = iFM
+#         self.T = T
+#         self.F = F
+#         self.oFM = oFM
+#         self.type = type
+#         self.opt = opt
+
+#         # Conv2D CauLN
+#         opt_conv2d_cauln = opt[self.type]["conv2d_cauln"]
+#         self.conv2d_cauln = Conv2DCauLN(
+#             iFM=self.iFM, oFM=opt_conv2d_cauln["oFM"], T=self.T, F=self.F,
+#             kernel_time=opt_conv2d_cauln["kernel_time"],
+#             kernel_freq=opt_conv2d_cauln["kernel_freq"],
+#             stride_time=opt_conv2d_cauln["stride_time"],
+#             stride_freq=opt_conv2d_cauln["stride_freq"],
+#             pad_time=opt_conv2d_cauln["pad_time"],
+#             pad_freq=opt_conv2d_cauln["pad_freq"],
+#             dilation_time=opt_conv2d_cauln["dilation_time"],
+#             dilation_freq=opt_conv2d_cauln["dilation_freq"]
+#         )
+
+#         # Residual block
+#         opt_resblock = opt[self.type]["resblock"]
+#         self.resblock = ResBlock(
+#             iFM=opt_resblock["iFM"], oFM=opt_resblock["oFM"], T=self.T, F=self.F, opt=opt_resblock
+#         )
+
+#         # Example conv2d layer
+#         opt_conv2d_prelu_bn30 = opt[self.type]["conv2d_prelu_bn30"]
+#         self.conv2d_prelu_bn30 = Conv2DPReLUBN(
+#             iFM=opt_conv2d_prelu_bn30["iFM"], oFM=opt_conv2d_prelu_bn30["oFM"],
+#             T=self.T, F=self.F,
+#             kernel_time=opt_conv2d_prelu_bn30["kernel_time"],
+#             kernel_freq=opt_conv2d_prelu_bn30["kernel_freq"],
+#             stride_time=opt_conv2d_prelu_bn30["stride_time"],
+#             stride_freq=opt_conv2d_prelu_bn30["stride_freq"],
+#             pad_time=opt_conv2d_prelu_bn30["pad_time"],
+#             pad_freq=opt_conv2d_prelu_bn30["pad_freq"],
+#             dilation_time=opt_conv2d_prelu_bn30["dilation_time"],
+#             dilation_freq=opt_conv2d_prelu_bn30["dilation_freq"]
+#         )
+
+#         # Complex LSTM (lazy init)
+#         self.lstm = None
+#         self.lstm_cfg = opt[self.type]["lstm"]
+
+#         # Final deconv layer
+#         opt_deconv2d = opt[self.type]["deconv2d"]
+#         self.deconv2d = Deconv2D(
+#             iFM=opt_deconv2d["iFM"], oFM=self.oFM, T=self.T, F=self.F,
+#             kernel_time=opt_deconv2d["kernel_time"],
+#             kernel_freq=opt_deconv2d["kernel_freq"],
+#             stride_time=opt_deconv2d["stride_time"],
+#             stride_freq=opt_deconv2d["stride_freq"],
+#             pad_time=opt_deconv2d["pad_time"],
+#             pad_freq=opt_deconv2d["pad_freq"],
+#             dilation_time=opt_deconv2d["dilation_time"],
+#             dilation_freq=opt_deconv2d["dilation_freq"]
+#         )
+
+#     def forward(self, x):
+#         # Slice last 2 bins → keep F=127
+#         x = x[:, :, :, :127]  # (B, C, T, F_in=127)
+
+#         skips = []
+#         x = self.conv2d_cauln(x)
+#         x = self.resblock(x)
+#         skips.append(x)
+
+#         x = self.conv2d_prelu_bn30(x)
+#         x = self.resblock(x)
+#         skips.append(x)
+
+#         # Prepare for LSTM
+#         b, c, t, f = x.shape  # (batch, channels, time, freq)
+
+#         in_channels = c * f  # LSTM input features
+
+#         # Reshape: (B, C, T, F) → (B, in_channels, seq_len)
+#         x = x.permute(0, 2, 1, 3)  # (B, T, C, F)
+#         x = x.reshape(b, t, in_channels)  # (B, T, in_channels)
+#         x = x.permute(0, 2, 1)  # (B, in_channels, seq_len)
+
+#         # Lazy init LSTM
+#         if self.lstm is None:
+#             self.lstm = ComplexLSTM(
+#                 in_channels=in_channels,
+#                 hidden_size=self.lstm_cfg["hidden_size"],
+#                 num_layers=self.lstm_cfg["num_layers"]
+#             ).to(x.device)
+
+#         # Run LSTM
+#         x = self.lstm(x)  # (B, in_channels, seq_len)
+
+#         # Reshape back to original
+#         x = x.permute(0, 2, 1)  # (B, seq_len, in_channels)
+#         x = x.reshape(b, t, c, f)  # (B, T, C, F)
+#         x = x.permute(0, 2, 1, 3)  # (B, C, T, F)
+
+#         # Residual connection + decode
+#         x = x + skips[-1]
+#         x = self.deconv2d(x)
+
+#         return x
 
 
 
-
+# if __name__ == "__main__":
+#     from config import option
+#     opt = option.parse("config/train.yaml")
+#     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+#     ino = torch.randn(16, 1, 256, 127).to(device)  # (B, C, T, F)
+#     n = DNN(1, 1, 256, 127, "DNN1", opt).to(device)
+#     y = n(ino)
+#     print(y.shape)
